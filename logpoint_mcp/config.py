@@ -75,6 +75,51 @@ class LogpointSettings(BaseSettings):
         return self.jwt_secret is not None and bool(self.jwt_subject)
 
 
+class NDRSettings(BaseSettings):
+    """Connection to Logpoint NDR (optional). NDR tools are registered only when url, username and password are set.
+
+    NDR has no API keys: it uses a form login (`/auth/loginp`) and a session cookie, so the account must not have MFA.
+    """
+
+    model_config = SettingsConfigDict(env_prefix="NDR_", **_COMMON)
+
+    url: AnyHttpUrl | None = Field(default=None, description="Base URL of the NDR server, e.g. https://ndr.example.com")
+    username: str | None = None
+    password: SecretStr | None = None
+    verify_ssl: bool = True
+    ca_bundle: Path | None = Field(default=None, description="CA bundle for a private/self-signed NDR certificate")
+    timeout_seconds: float = 30.0
+    max_retries: int = 3
+
+    @field_validator("url", mode="before")
+    @classmethod
+    def _blank_url(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def _https_only(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        # The login form posts the password in the request body, so it must never go over plain HTTP.
+        if value is not None and value.scheme != "https":
+            raise ValueError("must start with https:// (the NDR login sends the password in the request body)")
+        return value
+
+    @property
+    def enabled(self) -> bool:
+        return self.url is not None and bool(self.username) and self.password is not None
+
+    @property
+    def base_url(self) -> str:
+        return str(self.url).rstrip("/")
+
+    @property
+    def verify(self) -> bool | str:
+        return str(self.ca_bundle) if self.ca_bundle else self.verify_ssl
+
+
 class ServerSettings(BaseSettings):
     """The MCP server itself."""
 
@@ -286,6 +331,7 @@ class Settings(BaseModel):
     smtp: SMTPSettings
     mitre: MitreSettings
     teams: TeamsSettings = Field(default_factory=TeamsSettings)
+    ndr: NDRSettings = Field(default_factory=NDRSettings)
 
     @model_validator(mode="after")
     def _alert_rule_write_scope(self) -> Settings:
@@ -308,4 +354,5 @@ class Settings(BaseModel):
             smtp=SMTPSettings(),
             mitre=MitreSettings(),
             teams=TeamsSettings(),
+            ndr=NDRSettings(),
         )

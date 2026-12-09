@@ -14,6 +14,7 @@ from .integrations import (AbuseIPDBClient, AttackCatalog, EmailSender, JiraClie
 from .logpoint import AlertRuleService, IncidentService, LogpointTransport, SearchService
 from .logpoint.alert_rule_policy import AlertRulePolicy
 from .logpoint.attack_tags import AttackTags
+from .ndr import NDRService, NDRTransport
 
 logger = logging.getLogger(__name__)
 
@@ -36,11 +37,19 @@ class Services:
     jira: JiraClient | None = None
     email: EmailSender | None = None
     teams: TeamsNotifier | None = None
+    ndr: NDRService | None = None
     closeables: list[_Closeable] = field(default_factory=list)
 
     @classmethod
-    def from_settings(cls, settings: Settings, *, logpoint_client: httpx.AsyncClient | None = None) -> Services:
+    def from_settings(
+        cls,
+        settings: Settings,
+        *,
+        logpoint_client: httpx.AsyncClient | None = None,
+        ndr_client: httpx.AsyncClient | None = None,
+    ) -> Services:
         transport = LogpointTransport(settings.logpoint, logpoint_client)
+        ndr_transport = NDRTransport(settings.ndr, ndr_client) if settings.ndr.enabled else None
         services = cls(
             incidents=IncidentService(transport),
             search=SearchService(transport),
@@ -57,6 +66,7 @@ class Services:
             jira=JiraClient(settings.jira) if settings.jira.enabled else None,
             email=EmailSender(settings.smtp) if settings.smtp.enabled else None,
             teams=TeamsNotifier(settings.teams) if settings.teams.enabled else None,
+            ndr=NDRService(ndr_transport) if ndr_transport is not None else None,
         )
         tag_catalog = None
         if services.alert_rules is not None:
@@ -70,7 +80,7 @@ class Services:
         services.closeables = [
             client
             for client in (transport, services.mitre, tag_catalog, services.virustotal, services.abuseipdb,
-                           services.misp, services.jira, services.email, services.teams)
+                           services.misp, services.jira, services.email, services.teams, ndr_transport)
             if client is not None
         ]
         return services
@@ -91,4 +101,5 @@ class Services:
             "jira": self.jira is not None,
             "email": self.email is not None,
             "teams": self.teams is not None,
+            "ndr": self.ndr is not None,
         }

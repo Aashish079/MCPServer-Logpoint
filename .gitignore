@@ -15,3 +15,4 @@ Automation(Alert Triaging) with n8n as SOAR connected with SIEM via MCP .pdf
 .pytest_cache/
 *.egg-info/
 .mcp.json
+assets/NDRDoc_full.html

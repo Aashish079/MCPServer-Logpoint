@@ -36,7 +36,7 @@ OTHER_USER_ID = "b" * 24
 SECRET = secrets.token_urlsafe(16)
 JWT_SECRET = secrets.token_hex(32)
 
-_ENV_PREFIXES = ("LOGPOINT_", "MCP_", "VIRUSTOTAL_", "ABUSEIPDB_", "MISP_", "JIRA_", "SMTP_", "MITRE_", "TEAMS_")
+_ENV_PREFIXES = ("LOGPOINT_", "MCP_", "VIRUSTOTAL_", "ABUSEIPDB_", "MISP_", "JIRA_", "SMTP_", "MITRE_", "TEAMS_", "NDR_")
 
 Handler = Callable[[dict[str, Any]], Any]
 

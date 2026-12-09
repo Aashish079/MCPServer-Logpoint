@@ -82,6 +82,14 @@ async def _check(settings: Settings) -> int:
         print(f"Logpoint OK: {len(repos)} repos, {len(users)} users, API user found in get_users")
         print(f"Write actions: {'enabled' if settings.server.allow_write_actions else 'disabled'}")
         print("Integrations: " + ", ".join(f"{k}={'on' if v else 'off'}" for k, v in services.describe().items()))
+        if services.ndr is not None:
+            status = await services.ndr.status()
+            health, autoprevent = status["health"], status["autoprevent"]
+            print(
+                f"NDR OK: control plane connected={health['control_plane_connected']}, "
+                f"roles={','.join(status['account_roles']) or 'none'}, "
+                f"AutoPrevent licensed={autoprevent['licensed']}, blocking available={autoprevent['blocking_available']}"
+            )
         return 0
     except Exception as exc:
         print(f"Check failed: {type(exc).__name__}: {exc}", file=sys.stderr)
