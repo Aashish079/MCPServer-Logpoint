@@ -13,14 +13,10 @@ every rule change is checked here, in code, before Logpoint sees it:
 """
 from __future__ import annotations
 
-import base64
 import fnmatch
-import hashlib
-import hmac
 import json
 import logging
 import os
-import secrets
 import time
 from collections import deque
 from datetime import datetime, timezone
@@ -28,21 +24,18 @@ from pathlib import Path
 from typing import Any
 
 from ..config import ServerSettings
-from .rule_format import canonical, is_managed
+from ..confirm import ConfirmTokens, PolicyError
+from .rule_format import is_managed
+
+__all__ = ["AlertRulePolicy", "PolicyError"]
 
 audit_logger = logging.getLogger("logpoint_mcp.audit")
-
-
-class PolicyError(ValueError):
-    """A change the policy refuses. The message tells the agent why and what to do instead."""
 
 
 class AlertRulePolicy:
     def __init__(self, settings: ServerSettings, *, key: bytes | None = None) -> None:
         self._settings = settings
-        # Tokens only need to survive between a preview and its apply, so a per-process key is enough.
-        self._key = key or secrets.token_bytes(32)
-        self._used_tokens: dict[str, float] = {}
+        self._tokens = ConfirmTokens(key=key)
         self._applied: deque[float] = deque()
 
     # --- Which rules may change --------------------------------------------------------------
@@ -70,34 +63,10 @@ class AlertRulePolicy:
 
     def issue_token(self, action: str, plan: Any) -> tuple[str, str]:
         """A confirm token for this exact plan, and when it expires (ISO-8601)."""
-        expires = int(time.time()) + self._settings.alert_rule_confirm_ttl_seconds
-        token = f"{expires}.{self._sign(action, plan, expires)}"
-        return token, datetime.fromtimestamp(expires, tz=timezone.utc).isoformat(timespec="seconds")
+        return self._tokens.issue(action, plan, self._settings.alert_rule_confirm_ttl_seconds)
 
     def verify_token(self, token: str | None, action: str, plan: Any) -> None:
-        if not token:
-            raise PolicyError("confirm_token is required with dry_run=false. Run with dry_run=true first.")
-        expires_text, _, signature = token.partition(".")
-        if not expires_text.isdigit() or not signature:
-            raise PolicyError("confirm_token is malformed. Run with dry_run=true to get a new one.")
-        expires = int(expires_text)
-        now = time.time()
-        self._used_tokens = {sig: exp for sig, exp in self._used_tokens.items() if exp > now}
-        if expires < now:
-            raise PolicyError("confirm_token has expired. Run with dry_run=true again and get a new approval.")
-        if signature in self._used_tokens:
-            raise PolicyError("confirm_token was already used. Run with dry_run=true for a new change.")
-        if not hmac.compare_digest(signature, self._sign(action, plan, expires)):
-            raise PolicyError(
-                "confirm_token doesn't match this change: the arguments differ from the preview, or the rule "
-                "changed in Logpoint since. Run with dry_run=true again and show the new preview."
-            )
-        self._used_tokens[signature] = expires
-
-    def _sign(self, action: str, plan: Any, expires: int) -> str:
-        message = f"{action}\n{expires}\n{canonical(plan)}".encode()
-        digest = hmac.new(self._key, message, hashlib.sha256).digest()
-        return base64.urlsafe_b64encode(digest).decode().rstrip("=")
+        self._tokens.verify(token, action, plan)
 
     # --- Rate limit and audit ----------------------------------------------------------------
 

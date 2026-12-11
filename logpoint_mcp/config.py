@@ -91,6 +91,14 @@ class NDRSettings(BaseSettings):
     timeout_seconds: float = 30.0
     max_retries: int = 3
 
+    # Write guardrails (NDR write tools also need MCP_ALLOW_WRITE_ACTIONS=true).
+    max_rule_changes_per_hour: int = Field(default=10, ge=1, description="Tuning rules saved or deleted per hour")
+    max_pcap_per_hour: int = Field(default=20, ge=1, description="Raw-data (PCAP) extractions scheduled per hour")
+    confirm_ttl_seconds: int = Field(default=900, ge=60, le=3600)
+    rule_note_prefix: str = Field(
+        default="[MCP]", min_length=1, description="Marks tuning rules this server owns; only those can change"
+    )
+
     @field_validator("url", mode="before")
     @classmethod
     def _blank_url(cls, value: object) -> object:

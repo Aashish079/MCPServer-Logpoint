@@ -40,9 +40,21 @@ class NDRTransport:
         return await self.request("GET", path, idempotent=True, params=params)
 
     async def post(
-        self, path: str, *, params: dict[str, Any] | None = None, json: Any = None, idempotent: bool = False
+        self,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json: Any = None,
+        form: dict[str, str] | None = None,
+        idempotent: bool = False,
     ) -> Any:
-        return await self.request("POST", path, idempotent=idempotent, params=params, json=json)
+        """`form` is sent as multipart/form-data, as the NDR web UI does for acknowledgements."""
+        kwargs: dict[str, Any] = {"params": params}
+        if form is not None:
+            kwargs["files"] = {key: (None, value) for key, value in form.items()}
+        elif json is not None:
+            kwargs["json"] = json
+        return await self.request("POST", path, idempotent=idempotent, **kwargs)
 
     async def request(self, method: str, path: str, *, idempotent: bool, **kwargs: Any) -> Any:
         session = self._session or await self._login(0)

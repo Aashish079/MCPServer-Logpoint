@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import secrets
+from typing import Any
 from urllib.parse import parse_qs
 
 import httpx
@@ -24,7 +25,8 @@ class FakeNDR:
         self.valid_session: str | None = None
         self.logins = 0
         self.requests: list[httpx.Request] = []
-        self.routes: dict[str, httpx.Response] = {}
+        # path -> httpx.Response, JSON-able data, or a callable taking the request
+        self.routes: dict[str, Any] = {}
 
     def expire(self) -> None:
         self.valid_session = None
@@ -42,7 +44,19 @@ class FakeNDR:
             return httpx.Response(302, headers={"Location": f"{NDR_URL}/auth/login.html?loginfailed"})
         if self.valid_session is None or request.headers.get("cookie") != f"JSESSIONID={self.valid_session}":
             return httpx.Response(302, headers={"Location": f"{NDR_URL}/auth/login.html?loginfailed"})
-        return self.routes.get(request.url.path, httpx.Response(404, text="Not Found"))
+        route = self.routes.get(request.url.path)
+        if route is None:
+            return httpx.Response(404, text="Not Found")
+        if callable(route):
+            route = route(request)
+        if isinstance(route, httpx.Response):
+            return route
+        if isinstance(route, str):
+            return httpx.Response(200, text=route, headers={"content-type": "text/plain"})
+        return httpx.Response(200, json=route)
+
+    def calls(self, path: str) -> list[httpx.Request]:
+        return [r for r in self.requests if r.url.path == path]
 
     def client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=NDR_URL, transport=httpx.MockTransport(self.handler))

@@ -39,6 +39,12 @@ It talks to the real Logpoint Incident, Search and Alert Rule APIs. Nothing is m
 | `announce_teams_triage_run` | Timestamped start-of-run message that @mentions the Teams channel | writes allowed + `TEAMS_WEBHOOK_URL` and `TEAMS_ANNOUNCE_WEBHOOK_URL` set |
 | `notify_teams_triage` | Post each triage outcome (verdict, severity, summary, evidence, actions) to a Teams channel | writes allowed + `TEAMS_WEBHOOK_URL` set |
 | `notify_teams_alert_rule` | Post an alert rule to the Teams channel: a proposal, or a rule that was created, updated, activated or deactivated | writes allowed + `TEAMS_WEBHOOK_URL` set |
+| `ndr_get_incident_context` | NDR notifications behind a Logpoint "NDR - Notifications to Incidents" incident (linked by `detection_id`), trimmed, with NDR's investigation and mitigation guidance | `NDR_*` set |
+| `ndr_get_notifications` / `ndr_list_tuning_rules` | NDR notifications by uid; NDR tuning rules, marking the ones this server owns | `NDR_*` set |
+| `ndr_test_tuning_rule` | Simulate a tuning rule over past notifications (match counts, samples). Changes nothing. | `NDR_*` set |
+| `ndr_set_verdict` | Acknowledge NDR notifications as false positive, benign or malicious true positive (or reopen), and comment the verdict on the Logpoint incidents | `NDR_*` set + writes allowed |
+| `ndr_extract_pcap` | Schedule raw packet (PCAP) extraction for notifications, skipping ones already extracted; rate-limited | `NDR_*` set + writes allowed |
+| `ndr_save_tuning_rule` / `ndr_delete_tuning_rule` | Create, update or delete NDR tuning rules (suppress, change severity, auto-verdict, ...). Preview first, then apply with a confirm token; only rules whose note starts with `[MCP]` can change | `NDR_*` set + writes allowed |
 
 ## Quick start
 

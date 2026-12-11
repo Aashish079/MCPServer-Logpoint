@@ -15,6 +15,7 @@ from .logpoint import AlertRuleService, IncidentService, LogpointTransport, Sear
 from .logpoint.alert_rule_policy import AlertRulePolicy
 from .logpoint.attack_tags import AttackTags
 from .ndr import NDRService, NDRTransport
+from .ndr.policy import NDRPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class Services:
     email: EmailSender | None = None
     teams: TeamsNotifier | None = None
     ndr: NDRService | None = None
+    ndr_policy: NDRPolicy | None = None
     closeables: list[_Closeable] = field(default_factory=list)
 
     @classmethod
@@ -67,6 +69,7 @@ class Services:
             email=EmailSender(settings.smtp) if settings.smtp.enabled else None,
             teams=TeamsNotifier(settings.teams) if settings.teams.enabled else None,
             ndr=NDRService(ndr_transport) if ndr_transport is not None else None,
+            ndr_policy=NDRPolicy(settings.ndr) if ndr_transport is not None else None,
         )
         tag_catalog = None
         if services.alert_rules is not None:
